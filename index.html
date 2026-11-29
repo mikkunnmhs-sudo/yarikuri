@@ -114,6 +114,19 @@ input,select{font:inherit;font-size:17px;color:var(--text);background:transparen
 .row select{color:var(--sub);text-align-last:right;flex:1;text-align:right}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:10px 0 0}
 .chk input,.cb{-webkit-appearance:checkbox;appearance:auto;width:20px;height:20px;margin-top:2px;flex:none}
+.bulktop{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 4px 6px}
+.guess{display:flex;align-items:center;gap:12px;background:rgba(255,149,0,.12);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.guess .gt{font-size:15px;font-weight:600}
+.guess button{flex:none;background:var(--orange);color:#fff;font-size:15px;font-weight:600;border-radius:10px;padding:9px 12px;white-space:nowrap}
+.selbar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 54px);z-index:14;padding:8px 12px}
+.selbar .in{max-width:576px;margin:0 auto;display:flex;align-items:center;gap:8px;background:var(--bar);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border:.5px solid var(--sep);border-radius:14px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.selbar .n{flex:1;font-size:14px;font-weight:600;padding-left:6px;white-space:nowrap}
+.selbar button{flex:none;font-size:15px;font-weight:600;border-radius:10px;padding:10px 12px;white-space:nowrap}
+.selbar .ok{background:var(--orange);color:#fff}
+.selbar .ch{background:var(--blue);color:#fff}
+.selbar button:disabled{opacity:.35}
+body.selecting #main{padding-bottom:calc(env(safe-area-inset-bottom) + 170px)}
+body.selecting #busy{bottom:calc(env(safe-area-inset-bottom,0px) + 130px)!important}
 .segc{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:10px}
 .segc button{flex:1;padding:7px 4px;border-radius:7px;font-size:14px;font-weight:600;color:var(--text)}
 .segc button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12)}
@@ -290,6 +303,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div class="rs" id="qinfo" style="margin:-4px 4px 8px"></div>
 <div id="bulkControls"></div>
 <div id="list"></div>
+<div id="selBar" class="selbar" style="display:none"></div>
 <div class="sec">特別費</div>
 <div class="card" id="special"></div>
 </section>
@@ -1041,19 +1055,32 @@ function renderList(){
 function bulkKey(){return 'yk-bulk-history:'+K;}
 function readBulkHistory(){try{var h=JSON.parse(localStorage.getItem(bulkKey())||'[]');return Array.isArray(h)?h.filter(function(x){return x&&x.changes&&Object.keys(x.changes).every(function(k){return ['カテゴリ','区分','メモ','確認'].indexOf(k)>=0;});}).slice(0,20):[];}catch(e){return [];}}
 function bulkLabel(c){return ['カテゴリ','区分','メモ'].filter(function(k){return c[k]!=null;}).map(function(k){return (k==='メモ'?'店名':k)+'：'+c[k];}).join(' / ');}
+/* 「たぶん◯◯」＝お店の名前を推測した明細。確定すると「たぶん」を外して名前を決める */
+function isGuess(t){return /^たぶん/.test(String(t.メモ||''));}
+function guessName(t){return String(t.メモ||'').replace(/^たぶん[\s　]*/,'');}
+function needsConfirm(t){return isGuess(t)&&!!guessName(t)||!!t.未確定;}
+function confirmChange(t){return isGuess(t)&&guessName(t)?{メモ:guessName(t).slice(0,30),確認:1}:{確認:1};}
+function searchWords(){return ($('q').value||'').replace(/[　,，]/g,' ').toLowerCase().split(' ').filter(Boolean);}
 function bulkControls(){
-  var draft={cat:$('bulkCat')&&$('bulkCat').value,type:$('bulkType')&&$('bulkType').value,name:$('bulkName')&&$('bulkName').value},historyOpen=$('bulkHistory')&&$('bulkHistory').open;
   BULK_HISTORY=readBulkHistory();
-  var h='<button class="txtbtn" onclick="toggleSelection()" '+(BULK_BUSY?'disabled':'')+'>'+(SELECTING?'選択を終了':'選択')+'</button>';
-  if(SELECTING){
-    h+='<span class="rs"> '+SELECTED.size+'件を選択</span><button class="txtbtn" onclick="pickVisible()" '+(BULK_BUSY?'disabled':'')+'>表示中をすべて選択</button><button class="txtbtn" onclick="clearSelection()" '+(BULK_BUSY?'disabled':'')+'>選択解除</button>';
-    h+='<div class="group"><label class="row"><span class="lk">カテゴリ</span><select id="bulkCat"><option value="">変更しない</option>'+opts(D.cats)+'</select></label><label class="row"><span class="lk">区分</span><select id="bulkType"><option value="">変更しない</option>'+opts(D.区分)+'</select></label><label class="row"><span class="lk">店名</span><input id="bulkName" class="fin" maxlength="30" placeholder="空欄なら変更しない"></label></div>';
-    h+='<button class="primary" onclick="bulkNew()" '+(BULK_BUSY||!SELECTED.size?'disabled':'')+'>選択した明細を一括変更</button><details id="bulkHistory"'+(historyOpen?' open':'')+'><summary>一括変更履歴</summary><div class="rs">履歴を選ぶと、その変更内容を選択中の全明細に適用します。履歴はこの端末・ブラウザに保存されます。</div>';
-    BULK_HISTORY.forEach(function(x,i){h+='<button class="ghost" onclick="bulkReuse('+i+')" '+(BULK_BUSY||!SELECTED.size?'disabled':'')+'>'+esc(bulkLabel(x.changes))+'<div class="tiny">'+esc(x.date)+'・'+x.count+'件</div></button>';});
-    h+=(BULK_HISTORY.length?'':'<div class="rs">履歴はまだありません</div>')+'</details>';
+  var g=(D.取引||[]).filter(needsConfirm).length,h='';
+  if(!SELECTING){
+    if(g)h+='<div class="guess"><div class="grow"><div class="gt">「たぶん」の明細が'+g+'件</div><div class="rs">合っているものは、まとめて確定できます</div></div><button onclick="pickGuesses()">選んで確定</button></div>';
+    h+='<div class="bulktop"><button class="txtbtn" onclick="toggleSelection()">選択</button><span class="rs">選んだ明細のお店やカテゴリをまとめて変えられます</span></div>';
+  }else{
+    h+='<div class="bulktop"><button class="txtbtn" onclick="toggleSelection()" '+(BULK_BUSY?'disabled':'')+'>選択を終了</button>'+
+      (g?'<button class="txtbtn" onclick="pickGuesses()" '+(BULK_BUSY?'disabled':'')+'>「たぶん」を全部選ぶ</button>':'')+
+      '<button class="txtbtn" onclick="pickVisible()" '+(BULK_BUSY?'disabled':'')+'>表示中をすべて選択</button><button class="txtbtn" onclick="clearSelection()" '+(BULK_BUSY?'disabled':'')+'>選択解除</button></div>';
   }
   $('bulkControls').innerHTML=h;
-  if(SELECTING){$('bulkCat').value=draft.cat||'';$('bulkType').value=draft.type||'';$('bulkName').value=draft.name||'';}
+  document.body.classList.toggle('selecting',SELECTING);
+  var b=$('selBar');
+  if(!SELECTING){b.style.display='none';b.innerHTML='';return;}
+  var sel=(D.取引||[]).filter(function(t){return SELECTED.has(String(t.id));}),nc=sel.filter(needsConfirm).length,off=BULK_BUSY||!SELECTED.size;
+  b.style.display='';
+  b.innerHTML='<div class="in"><span class="n">'+SELECTED.size+'件を選択</span>'+
+    '<button class="ok" onclick="bulkConfirm()" '+(BULK_BUSY||!nc?'disabled':'')+'>確定'+(nc?'（'+nc+'）':'')+'</button>'+
+    '<button class="ch" onclick="bulkSheet()" '+(off?'disabled':'')+'>まとめて変更</button></div>';
 }
 function redrawSelection(){show(JSON.stringify(D));}
 function toggleSelection(){if(BULK_BUSY)return;SELECTING=!SELECTING;SELECTED.clear();redrawSelection();}
@@ -1061,31 +1088,75 @@ function pickTx(i){if(BULK_BUSY)return;var id=String(D.取引[i].id);if(SELECTED
 function clearSelection(){if(BULK_BUSY)return;SELECTED.clear();redrawSelection();}
 function pickVisible(){
   if(BULK_BUSY)return;
-  var words=($('q').value||'').replace(/[\u3000,，]/g,' ').toLowerCase().split(' ').filter(Boolean);
+  var words=searchWords();
   (D.取引||[]).forEach(function(t){var hay=[t.メモ,t.店舗,t.品目,t.カテゴリ,t.区分,t.日,t.金額].join(' ').toLowerCase();if(t.区分==='特別費'||words.every(function(w){return hay.indexOf(w)>=0;}))SELECTED.add(String(t.id));});
   redrawSelection();
 }
+/* 「たぶん」と「未確定」の明細を全部選ぶ（検索は外して、全部見える状態にする） */
+function pickGuesses(){
+  if(BULK_BUSY)return;
+  if(!SELECTING){SELECTING=true;SELECTED.clear();}
+  $('q').value='';
+  (D.取引||[]).forEach(function(t){if(needsConfirm(t))SELECTED.add(String(t.id));});
+  redrawSelection();
+  var c=document.querySelector('#list .cb:checked');if(c)c.closest('.row').scrollIntoView({block:'center'});
+}
+/* 選んだ明細の「たぶん」をまとめて確定 */
+function bulkConfirm(){
+  if(BULK_BUSY)return;
+  var sel=(D.取引||[]).filter(function(t){return SELECTED.has(String(t.id))&&needsConfirm(t);});
+  if(!sel.length){alert('選んだ明細に「たぶん」「未確定」はありません');return;}
+  var lines=sel.slice(0,8).map(function(t){return (isGuess(t)?esc0(t.メモ)+' → '+guessName(t):esc0(t.メモ||t.店舗))+'　'+yen(t.金額);});
+  if(sel.length>8)lines.push('ほか'+(sel.length-8)+'件');
+  var skip=SELECTED.size-sel.length;
+  yesNo(sel.length+'件を確定しますか？',lines.join('\n')+(skip?'\n（ほかの'+skip+'件は確定ずみなので、そのままです）':''),function(ok){
+    if(!ok)return;
+    bulkRun(sel.map(function(t){return {id:t.id,c:confirmChange(t)};}),null,'確定');
+  },'確定する','やめる');
+}
+/* 選んだ明細の店名・カテゴリ・区分をまとめて変える画面 */
+function bulkSheet(){
+  if(BULK_BUSY||!SELECTED.size)return;
+  var h='<div class="shead"><button class="txtbtn" onclick="closeSheet()">キャンセル</button><b>'+SELECTED.size+'件をまとめて変更</b><span class="sp"></span></div>';
+  h+='<div class="group"><label class="row"><span class="lk">店名</span><input id="bulkName" class="fin" maxlength="30" placeholder="空欄なら変えない"></label>'+
+    '<label class="row"><span class="lk">カテゴリ</span><select id="bulkCat"><option value="">変えない</option>'+opts(D.cats)+'</select></label>'+
+    '<label class="row"><span class="lk">区分</span><select id="bulkType"><option value="">変えない</option>'+opts(D.区分)+'</select></label></div>';
+  h+='<div class="rs" style="margin:0 4px">店名を入れると、その名前で確定します（「たぶん」「未確定」も外れます）。</div>';
+  h+='<button class="primary" onclick="bulkNew()">'+SELECTED.size+'件を変更する</button>';
+  if(BULK_HISTORY.length){
+    h+='<div class="sec">前に使った変更</div><div class="rs" style="margin:0 4px">押すと、同じ変更を選んだ明細にします（この端末に保存）。</div>';
+    BULK_HISTORY.forEach(function(x,i){h+='<button class="ghost" onclick="bulkReuse('+i+')">'+esc(bulkLabel(x.changes))+'<div class="tiny">'+esc(x.date)+'・'+x.count+'件</div></button>';});
+  }
+  $('txBody').innerHTML=h;openSheet('txSheet');
+}
 function bulkNew(){
   var c={},cat=$('bulkCat').value,type=$('bulkType').value,name=$('bulkName').value.trim();
-  if(cat)c.カテゴリ=foodCategory(cat);if(type)c.区分=type;if(name){c.メモ=name;c.確認=1;}
-  if(!Object.keys(c).length){alert('変更内容を指定してください');return;}bulkApply(c);
+  if(cat)c.カテゴリ=foodCategory(cat);if(type)c.区分=type;if(name){c.メモ=name.slice(0,30);c.確認=1;}
+  if(!Object.keys(c).length){alert('変える内容を選んでください');return;}
+  closeSheet();bulkApply(c);
 }
-function bulkReuse(i){if(BULK_HISTORY[i])bulkApply(Object.assign({},BULK_HISTORY[i].changes));}
+function bulkReuse(i){if(BULK_HISTORY[i]){closeSheet();bulkApply(Object.assign({},BULK_HISTORY[i].changes));}}
 function bulkApply(c){
   if(BULK_BUSY||!SELECTED.size)return;
-  var targets=(D.取引||[]).filter(function(t){return SELECTED.has(String(t.id));}).map(function(t){return t.id;}),ym=D.ym,done=0,last=null;
-  if(!targets.length)return;
+  var items=(D.取引||[]).filter(function(t){return SELECTED.has(String(t.id));}).map(function(t){return {id:t.id,c:c};});
+  bulkRun(items,c,'変更');
+}
+/* 1件ずつ順番に保存する。全部できたら選択はそのまま（続けて別の変更もできる）。途中で失敗したら、残りだけ選択に残す */
+function bulkRun(items,hist,word){
+  if(BULK_BUSY||!items.length)return;
+  var ym=D.ym,done=0,last=null;
   BULK_BUSY=true;bulkControls();document.getElementById('main').inert=true;
   function finish(failed){
     BULK_BUSY=false;document.getElementById('main').inert=false;
-    if(done){var h=readBulkHistory();h.unshift({changes:c,date:new Date().toLocaleString('ja-JP'),count:done});try{localStorage.setItem(bulkKey(),JSON.stringify(h.slice(0,20)));}catch(e){alert('変更は保存されましたが、履歴をこの端末に保存できませんでした');}}
+    if(hist&&done){var h=readBulkHistory().filter(function(x){return bulkLabel(x.changes)!==bulkLabel(hist);});h.unshift({changes:hist,date:new Date().toLocaleString('ja-JP'),count:done});try{localStorage.setItem(bulkKey(),JSON.stringify(h.slice(0,20)));}catch(e){}}
+    if(failed)items.slice(0,done).forEach(function(x){SELECTED.delete(String(x.id));});
     if(last)show(last);else bulkControls();
-    alert(failed?done+'件まで変更しました。残り'+(targets.length-done)+'件は選択を残しています。最新の明細を確認してから再実行してください。':done+'件を変更しました');
+    alert(failed?done+'件まで'+word+'しました。残り'+(items.length-done)+'件は選んだままにしています。もう一度押してください。':done+'件を'+word+'しました');
     if(failed)load();
   }
   function next(){
-    if(done===targets.length){finish(false);return;}
-    call('apiUpdate',[K,ym,targets[done],c,false],function(j){last=j;SELECTED.delete(String(targets[done]));done++;next();},function(){finish(true);});
+    if(done===items.length){finish(false);return;}
+    call('apiUpdate',[K,ym,items[done].id,items[done].c,false],function(j){last=j;done++;next();},function(){finish(true);});
   }
   next();
 }
@@ -1118,7 +1189,7 @@ function openTx(i){
     '<label class="row"><span class="lk">区分</span><select onchange="kubun('+i+',this.value)">'+opts(D.区分,t.区分)+'</select></label></div>';
   h+='<div class="group"><div class="row tap" onclick="nm('+i+')"><span class="grow" style="color:var(--blue)">お店の名前を直す</span><span class="chev">›</span></div>'+
     '<div class="row tap" onclick="amt('+i+')"><span class="grow" style="color:var(--blue)">金額を直す</span><span class="chev">›</span></div></div>';
-  if(t.未確定)h+='<button class="primary" onclick="upd('+i+',{確認:1})">この店でOK</button>';
+  if(needsConfirm(t))h+='<button class="primary" onclick="upd('+i+',confirmChange(D.取引['+i+']))">'+(isGuess(t)?'「'+esc(guessName(t))+'」で確定':'この店でOK')+'</button>';
   if(t.補填&&String(t.補填).indexOf('貯蓄払い')===0)h+='<div class="scap">貯蓄口座から支払い済み（'+esc(String(t.補填).replace('貯蓄払い ',''))+'）</div>';
   else if(t.区分==='特別費')h+=t.補填?'<div class="scap">補填済み：'+esc(t.補填)+'</div>':'<button class="primary" style="background:var(--purple)" onclick="hoten('+i+')">貯蓄口座から補填した</button>';
   h+='<div class="group"><div class="row tap" onclick="del('+i+')"><span class="grow" style="color:var(--red);text-align:center">この記録を消す</span></div></div>';
