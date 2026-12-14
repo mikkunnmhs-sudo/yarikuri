@@ -1,0 +1,9 @@
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(self.registration.scope));
+});
+importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js',
+              'https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js');
+importScripts('./push-init.js');
+firebase.initializeApp(self.ykPushConfig.firebase);
+firebase.messaging().onBackgroundMessage(payload=>self.registration.showNotification(...self.ykNotice(payload)));
