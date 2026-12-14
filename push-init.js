@@ -1,5 +1,5 @@
 // Firebase のウェブアプリ設定と公開鍵だけを指定する
-const ykDeliveryEnabled=false;
+const ykDeliveryEnabled=true;
 self.ykPushConfig=ykDeliveryEnabled ? {
   firebase:{
     apiKey:'AIzaSyChl6ffhwGJpsuiB60pNwHkjKCvdG4ts9o',

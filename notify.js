@@ -5,12 +5,12 @@
     return say('iPhoneではSafariの共有メニューから「ホーム画面に追加」し、追加したアイコンから開いてください。');
   if(!('Notification' in window)||!navigator.serviceWorker||!window.PushManager)
     return say('この環境では通知を利用できません。');
-  await import('./push-init.js');
+  try{await import('./push-init.js?v=2');}catch{return say('通知設定を読み込めません。通信を確認してください。');}
   const config=self.ykPushConfig;
-  if(!config?.firebase?.appId||!config.vapidKey)return;
+  if(!config?.firebase?.appId||!config.vapidKey)return say('通知設定を読み込めません。アプリを開き直してください。');
   const sdk='https://www.gstatic.com/firebasejs/10.13.2/firebase-';
   async function register(token,active){
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    const r=await fetch('https://script.google.com/macros/s/AKfycbw8vrjl742Xa1QXFhiq0zAmryMlKTjQnwUtg60a7iNqfRGhAYojkHYLuWwyYepT70Gi/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({fn:'apiPushDevice',args:[K,token,active]})});
     const j=await r.json();
     if(!j.ok)throw Error();
@@ -19,7 +19,7 @@
     const {initializeApp}=await import(sdk+'app.js');
     const {getMessaging,getToken,deleteToken,onMessage}=await import(sdk+'messaging.js');
     const messaging=getMessaging(initializeApp(config.firebase));
-    await navigator.serviceWorker.register('./notify-worker.js');
+    await navigator.serviceWorker.register('./notify-worker.js',{updateViaCache:'none'});
     const sw=await navigator.serviceWorker.ready;
     const key='ykPush';
     const label=()=>{

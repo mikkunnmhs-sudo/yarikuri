@@ -353,7 +353,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 </div>
 <div class="card" id="goals"></div>
 <div class="card"><details><summary>この端末のプッシュ通知</summary>
-<p id="pushInfo" role="status">通知の接続設定が完了していません。メール通知はそのまま届きます。</p>
+<p id="pushInfo" role="status">通知設定を確認しています。メール通知は引き続き届きます。</p>
 <button class="txtbtn" hidden id="pushToggle">通知を受け取る</button></details></div>
 <div class="card"><details><summary>通知メールと同じ文章</summary><div id="text"></div></details></div>
 </section>
@@ -1390,4 +1390,4 @@ function tidyApply(){
   call('apiTidyApply',[K,D.ym,L],function(j){show(j);aimsg(L.length+'件を反映しました');});
 }
 start();
-</script><script src="./notify.js"></script></body></html>
+</script><script src="./notify.js?v=2"></script></body></html>
