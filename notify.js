@@ -1,3 +1,27 @@
+async function ykPreview(payload){
+  try{
+    const cache=await caches.open('yk-preview-v1');
+    if(await cache.match('./show-details'))return self.ykNotice(payload);
+  }catch{}
+  return ['共有やりくり',{body:'家計簿に新しいお知らせがあります。',icon:'./icon.png'}];
+}
+(async()=>{
+ const box=document.getElementById('revealNotice');
+ const error=()=>document.getElementById('previewStatus').textContent='表示設定を保存できません。端末の通知プレビュー設定もご確認ください。';
+ try{
+  const cache=await caches.open('yk-preview-v1');
+  box.checked=!!await cache.match('./show-details');
+  box.disabled=false;
+  box.onchange=async()=>{
+   box.disabled=true;
+   try{
+    if(box.checked)await cache.put('./show-details',new Response('yes'));
+    else await cache.delete('./show-details');
+   }catch{box.checked=!box.checked;error()}
+   finally{box.disabled=false}
+  };
+ }catch{error()}
+})();
 (async function(){
   const info=document.getElementById('pushInfo'), btn=document.getElementById('pushToggle');
   const say=s=>info.textContent=s;
@@ -21,14 +45,15 @@
     const messaging=getMessaging(initializeApp(config.firebase));
     await navigator.serviceWorker.register('./notify-worker.js',{updateViaCache:'none'});
     const sw=await navigator.serviceWorker.ready;
+    if(sw.waiting)sw.waiting.postMessage('activate-preview');
     const key='ykPush';
     const label=()=>{
       btn.hidden=false;
       btn.textContent=localStorage.getItem(key)?'通知を停止する':'通知を受け取る';
       say(Notification.permission==='denied'?'端末の設定で通知を許可してください。':
-        localStorage.getItem(key)?'通知を登録済みです。':'通知に店名・利用額・やりくり残額が表示されます。ロック画面のプレビュー設定をご確認ください。');
+        localStorage.getItem(key)?'通知を登録済みです。':'通知の内容は下のスイッチで選べます。');
     };
-    onMessage(messaging,payload=>sw.showNotification(...self.ykNotice(payload)));
+    onMessage(messaging,async payload=>sw.showNotification(...await ykPreview(payload)));
     label();
     btn.onclick=async()=>{
       btn.disabled=true;

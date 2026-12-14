@@ -221,6 +221,21 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 #dlg .db button{flex:1;font-size:17px;padding:11px 0;border-radius:10px;border:0;background:var(--fill);color:var(--blue);cursor:pointer}
 #dlg .db .ok{background:var(--blue);color:#fff;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><style>
+:root[data-mode=light]{--bg:#f2f2f7;--card:#fff;--text:#000;--sub:#8e8e93;--sep:rgba(60,60,67,.18);--fill:rgba(120,120,128,.16);--blue:#007aff;--green:#34c759;--orange:#ff9500;--red:#ff3b30;--pink:#ff2d55;--purple:#af52de;--teal:#30b0c7;--bar:rgba(249,249,249,.82)}:root[data-mode=dark]{--bg:#000;--card:#1c1c1e;--text:#fff;--sep:rgba(84,84,88,.6);--fill:rgba(120,120,128,.32);--blue:#0a84ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a;--pink:#ff375f;--purple:#bf5af2;--teal:#40c8e0;--bar:rgba(22,22,24,.82)}
+:root{--sub:#606975;--green:#087459;--orange:#a85308;--red:#c33339;--blue:#0861bc}
+:root[data-mode=light]{--sub:#606975;--green:#087459;--orange:#a85308;--red:#c33339;--blue:#0861bc;color-scheme:light}
+:root[data-mode=dark]{--sub:#b5bcc6;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-mode=light]){--bg:#000;--card:#1c1c1e;--text:#fff;--sep:rgba(84,84,88,.6);--fill:rgba(120,120,128,.32);--blue:#0a84ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a;--pink:#ff375f;--purple:#bf5af2;--teal:#40c8e0;--bar:rgba(22,22,24,.82);--sub:#b5bcc6;color-scheme:dark}}
+.rs,.k,.comparison{font-size:14px;line-height:1.5}.tiny{font-size:13px}.tabbar button{font-size:12px;min-height:46px}
+.card{border-radius:19px;padding:17px;box-shadow:0 2px 9px #10264008}
+#today{padding:22px 18px 16px;margin:0;border-radius:21px 21px 0 0;background:linear-gradient(155deg,#20b78e20,transparent 85%),var(--card)}
+#today+.card{border-top:1px solid var(--sep);border-radius:0 0 21px 21px}
+#today+.card .ring{display:none}.todayv{font-size:clamp(36px,11vw,52px);margin:8px 0}
+#prefs{width:min(90vw,420px);border:0;background:var(--card);color:var(--text);padding:20px;border-radius:22px;line-height:1.55}
+#prefs::backdrop{background:#06142777}#prefs select{margin-left:auto;font-size:16px;color:var(--text);background:var(--fill);padding:8px;border-radius:9px}
+#prefs input{margin-left:auto;width:22px;height:22px;appearance:auto}#pushToggle[hidden]{display:none}
+.comparison{font-weight:600;margin-top:6px;color:var(--text)}.circ{min-width:40px;min-height:40px}
 </style></head><body>
 <div id="busy">通信中…</div>
 
@@ -235,10 +250,19 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div id="main">
 <header class="lt">
 <div><div class="date" id="date"></div><h1 id="ttl">やりくり</h1></div>
-<div class="acts"><button class="circ" onclick="load()" aria-label="読み込み直す">↻</button><button class="circ" onclick="goAdd()" aria-label="記録する">＋</button></div>
+<div class="acts"><button class="circ" aria-label="表示と通知の設定" onclick="document.getElementById('prefs').showModal()">⚙</button><button class="circ" onclick="load()" aria-label="読み込み直す">↻</button><button class="circ" onclick="goAdd()" aria-label="記録する">＋</button></div>
 </header>
 
 <!-- ===== ホーム ===== -->
+<dialog id="prefs" aria-label="表示と通知">
+<div style="display:flex;align-items:center;justify-content:space-between"><strong>表示と通知</strong><button class="circ" aria-label="閉じる" onclick="this.closest('dialog').close()">×</button></div>
+<label class="row">外観<select id="appearance"><option value="auto">端末に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+<h3>この端末のプッシュ通知</h3>
+<p id="pushInfo" role="status">通知設定を確認しています。</p>
+<button class="txtbtn" hidden id="pushToggle">通知を受け取る</button>
+<label class="row">通知に店名・金額を表示<input type="checkbox" disabled id="revealNotice"></label>
+<p class="rs" id="previewStatus">オフのときは通知の内容を隠します。メールの設定は変わりません。</p>
+</dialog>
 <section id="tab-home">
 <div class="card" id="today"><div class="k">今日あと使える</div><div class="todayv" id="perday">--</div><div class="rs" id="perdaySub"></div></div>
 <div class="card">
@@ -251,14 +275,10 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div class="rs" id="pct"></div>
 <div class="note" id="note"></div>
 </div>
-<div class="card" id="trend"></div>
 <div class="card" id="bank"></div>
 <div class="card" id="catHome"></div>
-<div class="card" id="aiHome"><div class="chead"><span class="ico aigrad">✦</span><span class="ct">AIにまかせる</span></div><div class="aibtns">
-<label class="aibtn"><input type="file" accept="image/*" style="display:none" onchange="tab('rec');pickReceipt(this)"><span class="ico" style="background:var(--green)">◎</span>レシートを撮って記録</label>
-<button class="aibtn" onclick="tab('ask')"><span class="ico" style="background:var(--purple)">？</span>これ買っていい？と相談する</button>
-<button class="aibtn" onclick="tab('rep');setTimeout(function(){var e=$('budStatus');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},80)"><span class="ico" style="background:var(--orange)">▦</span>予算をAIと見直す</button>
-</div></div>
+<div class="card" id="trend"></div>
+
 <div class="card" id="ins"></div>
 <div class="card" id="tip"></div>
 <details class="more"><summary>くわしく見る（ノーマネーデー・今週・円グラフ）<span class="chev">›</span></summary>
@@ -315,6 +335,11 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 
 <!-- ===== 相談 ===== -->
 <section id="tab-ask" style="display:none">
+<div class="card" id="aiHome"><div class="chead"><span class="ico aigrad">✦</span><span class="ct">AIにまかせる</span></div><div class="aibtns">
+<label class="aibtn"><input type="file" accept="image/*" style="display:none" onchange="tab('rec');pickReceipt(this)"><span class="ico" style="background:var(--green)">◎</span>レシートを撮って記録</label>
+<button class="aibtn" onclick="tab('ask')"><span class="ico" style="background:var(--purple)">？</span>これ買っていい？と相談する</button>
+<button class="aibtn" onclick="tab('rep');setTimeout(function(){var e=$('budStatus');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},80)"><span class="ico" style="background:var(--orange)">▦</span>予算をAIと見直す</button>
+</div></div>
 <div class="card">
 <div class="chead"><span class="ico" style="background:var(--green)">?</span><span class="ct" style="color:var(--green)">これ買っていい？</span><span class="cr">買う前にチェック</span></div>
 <div class="list">
@@ -356,9 +381,7 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div id="fixres"></div>
 </div>
 <div class="card" id="goals"></div>
-<div class="card"><details><summary>この端末のプッシュ通知</summary>
-<p id="pushInfo" role="status">通知設定を確認しています。メール通知は引き続き届きます。</p>
-<button class="txtbtn" hidden id="pushToggle">通知を受け取る</button></details></div>
+
 <div class="card"><details><summary>通知メールと同じ文章</summary><div id="text"></div></details></div>
 </section>
 
@@ -780,7 +803,7 @@ function budgetRow(name,used,budget,color,comparison){
       '<div class="cbar" role="progressbar" aria-label="'+esc(name)+'の予算使用率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.max(0,Math.min(100,rate))+'" aria-valuetext="'+rate+'%使用"><i style="width:'+Math.max(0,Math.min(100,used/budget*100))+'%;background:'+(over?'var(--red)':color)+'"></i></div>'+
       '<div class="rs'+(over?' up':'')+'">'+(over?'予算を '+yen(used-budget)+' 超過':'あと使える '+yen(budget-used))+'</div>';
   }else h+='<div class="rs">月予算：未設定（残額・使用率は計算しません）</div>';
-  if(comparison)h+='<div class="tiny">'+comparison+'</div>';
+  if(comparison)h+='<div class="comparison">'+comparison+'</div>';
   return h+'</div>';
 }
 function foodCategory(name){return name==='食費'?'食料品':name;}
@@ -1019,7 +1042,7 @@ function show(json){
   $('perday').innerHTML=num(Math.max(0,D.今日あと));
   var tc={順調:'var(--green)',注意:'var(--orange)',ピンチ:'var(--red)'}[g]||'var(--text)';if(D.今日あと<0||D.残り<=0)tc='var(--red)';
   $('perday').style.color=tc;
-  $('perdaySub').textContent=(D.今日あと<0?'今日の目安を '+yen(-D.今日あと)+' オーバー・':'')+'今月あと '+yen(D.残り)+'・月末まであと'+dn+'日';
+  $('perdaySub').textContent=(D.今日あと<0?'今日の目安を '+yen(-D.今日あと)+' オーバー・':'')+'月末まであと'+dn+'日';
   $('catHome').innerHTML=catHomeHTML();
   try{trPaint();trendLoad();}catch(e){$('trend').innerHTML='';}
   var n=[];
@@ -1057,7 +1080,7 @@ function renderList(){
     if(words.every(function(w){return hay.indexOf(w)>=0;})){rows.push(txRow(t,i));sum+=Number(t.金額)||0;}
   });
   bulkControls();
-  $('qinfo').textContent=words.length?rows.length+'件 / '+all+'件・合計 '+yen(sum):'';
+  $('qinfo').textContent=(words.length?rows.length+'件 / ':'')+all+'件・合計 '+yen(sum)+'（特別費を除く）';
   $('list').innerHTML='<div class="group">'+(rows.length?rows.join(''):'<div class="row"><span class="rs">'+(all?'見つかりませんでした':'まだ取引がありません')+'</span></div>')+'</div>';
 }
 function bulkKey(){return 'yk-bulk-history:'+K;}
@@ -1394,4 +1417,10 @@ function tidyApply(){
   call('apiTidyApply',[K,D.ym,L],function(j){show(j);aimsg(L.length+'件を反映しました');});
 }
 start();
-</script><script src="./notify.js?v=2"></script></body></html>
+(function(){
+ const mode=document.getElementById('appearance');
+ mode.value=localStorage.getItem('ykMode')||'auto';
+ document.documentElement.dataset.mode=mode.value;
+ mode.onchange=()=>{document.documentElement.dataset.mode=mode.value;localStorage.setItem('ykMode',mode.value)};
+})();
+</script><script src="./notify.js?v=3"></script></body></html>
