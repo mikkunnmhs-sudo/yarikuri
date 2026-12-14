@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="やりくり">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="./app.webmanifest">
 <title>やりくり</title>
 <link rel="apple-touch-icon" href="icon.png?v=1">
 <link rel="icon" href="icon.png?v=1">
@@ -351,6 +352,9 @@ pre{white-space:pre-wrap;font-size:13px;margin:10px 0 0;font-family:inherit;colo
 <div id="fixres"></div>
 </div>
 <div class="card" id="goals"></div>
+<div class="card"><details><summary>この端末のプッシュ通知</summary>
+<p id="pushInfo" role="status">通知の接続設定が完了していません。メール通知はそのまま届きます。</p>
+<button class="txtbtn" hidden id="pushToggle">通知を受け取る</button></details></div>
 <div class="card"><details><summary>通知メールと同じ文章</summary><div id="text"></div></details></div>
 </section>
 
@@ -383,7 +387,7 @@ function call(fn,args,ok,ng){
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args})})
     .then(function(r){return r.json();})
     .then(function(j){busy(false);if(!j.ok){if(ng)ng();err(j.error);return;}ok(j.data);})
-    .catch(function(e){busy(false);if(ng)ng();err('通信できませんでした（'+e+'）');});
+    .catch(function(e){busy(false);if(ng)ng();err(e instanceof SyntaxError?'サーバーの応答を読み取れません。更新して明細を確認してください。':'通信できませんでした。接続を確認し、再入力する前に最新の明細を確認してください。');});
 }
 function askKey(msg){closeSheet();$('main').style.display='none';$('login').style.display='flex';if(msg)alert(msg);}
 function login(){K=$('pw').value.trim();if(!K)return;$('login').style.display='none';$('main').style.display='block';load();}
@@ -393,13 +397,13 @@ function start(){
   if(!K)K=saved();if(!K){askKey('');return;}load();
 }
 function load(){
-  try{var c=localStorage.getItem('ykd');if(c&&!D)show(JSON.parse(c));}catch(x){}
+  try{var c=localStorage.getItem('ykd');if(c&&!D&&K===saved())show(JSON.parse(c));}catch(x){}
   call('apiData',[K],function(j){save(K);try{localStorage.setItem('ykd',JSON.stringify(j));}catch(x){}show(j);});
 }
 function err(e){
   var m=String((e&&e.message)||e);
-  if(m.indexOf('合言葉が違います')>=0){try{localStorage.removeItem('yk');}catch(x){}K='';askKey('合言葉が違います。もう一度入れてください');return;}
-  alert('エラー：'+m);
+  if(m.indexOf('合言葉が違います')>=0){try{['yk','ykd','yktr'].forEach(function(k){localStorage.removeItem(k);});D=null;TR=null;}catch(x){}K='';askKey('合言葉が違います。もう一度入れてください');return;}
+  alert('エラー：'+(/[ぁ-んァ-ヶ一-龠]/.test(m)?m:'処理を完了できませんでした。再読み込みして反映状況を確認してください。'));
 }
 function yen(n){return Math.round(n||0).toLocaleString('ja-JP')+'円';}
 function num(n){return Math.round(n||0).toLocaleString('ja-JP')+'<span class="u">円</span>';}
@@ -499,7 +503,7 @@ function catHomeHTML(){
   var h=head('var(--orange)','▦','カテゴリの残り',esc(D.月));
   ks.forEach(function(k){
     var b=Number(M[k]),u=used[k]||0,r=b-u,over=r<0,w=Math.max(0,Math.min(100,u/b*100));
-    h+='<div class="crow" style="padding:8px 0"><div class="top"><span>'+esc(k==='食費'?'食費（食料品・外食・コンビニ）':k)+'</span><b'+(over?' class="up"':'')+'>'+(over?yen(-r)+' オーバー':'あと '+yen(r))+'</b></div>'+
+    h+='<div class="crow" style="padding:8px 0"><button class="top" style="width:100%;text-align:left;color:inherit" data-category="'+esc(k)+'" onclick="openCategory(this.dataset.category)"><span>› '+esc(k==='食費'?'食費（食料品・外食・コンビニ）':k)+'</span><b'+(over?' class="up"':'')+'>'+(over?yen(-r)+' オーバー':'あと '+yen(r))+'</b></button>'+
       '<div class="cbar"><i style="width:'+w+'%;background:'+(over?'var(--red)':(w>=80?'var(--orange)':'var(--teal)'))+'"></i></div>'+
       '<div class="tiny">'+yen(u)+' 使用 ／ 予算 '+yen(b)+'</div></div>';
   });
@@ -780,7 +784,7 @@ function isFood(name){return ['食費','食料品','外食','コンビニ'].inde
 function categoryBudgets(){
   var M={},food=0;
   Object.keys(D.目安||{}).forEach(function(n){if(isFood(n))food+=Number(D.目安[n])||0;else M[n]=D.目安[n];});
-  M.食費=food||58000;return M;
+  M.食費=food||63000;return M;
 }
 function catHTML(A){
   if(!A)return '';
@@ -1386,4 +1390,4 @@ function tidyApply(){
   call('apiTidyApply',[K,D.ym,L],function(j){show(j);aimsg(L.length+'件を反映しました');});
 }
 start();
-</script></body></html>
+</script><script src="./notify.js"></script></body></html>
